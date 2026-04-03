@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SOP Dispatch — MRP Auto</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #F4F3EF;
+  --surface: #FFFFFF;
+  --surface2: #EFEDE8;
+  --border: #E2DFD8;
+  --border2: #CAC7C0;
+  --text: #18171A;
+  --muted: #6B6865;
+  --faint: #A09D9A;
+  --blue: #1847C8;
+  --blue-bg: #EDF0FF;
+  --blue-text: #1340A8;
+  --green: #1A6B3A;
+  --green-bg: #E4F5EC;
+  --green-text: #155C30;
+  --amber: #92580A;
+  --amber-bg: #FEF3DC;
+  --amber-text: #7A4A08;
+  --red: #B91C1C;
+  --red-bg: #FEE2E2;
+  --font: 'DM Sans', sans-serif;
+  --mono: 'IBM Plex Mono', monospace;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.6; }
+
+.header { background: var(--text); color: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 52px; position: sticky; top: 0; z-index: 100; }
+.header-logo { font-family: var(--mono); font-size: 13px; font-weight: 500; letter-spacing: 0.04em; display: flex; align-items: center; gap: 10px; }
+.dot { width: 8px; height: 8px; background: #4ADE80; border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.header-date { font-size: 12px; color: #9CA3AF; font-family: var(--mono); }
+
+.container { max-width: 780px; margin: 0 auto; padding: 28px 20px 60px; }
+
+.sync-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+.sync-info { font-size: 13px; color: var(--muted); }
+
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 100px; }
+.badge-green { background: var(--green-bg); color: var(--green-text); }
+.badge-amber { background: var(--amber-bg); color: var(--amber-text); }
+.badge-blue { background: var(--blue-bg); color: var(--blue-text); }
+.badge-red { background: var(--red-bg); color: var(--red); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.card-label { font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; font-family: var(--mono); }
+.card-title { font-size: 16px; font-weight: 500; color: var(--text); margin-bottom: 14px; }
+
+.upload-zone { border: 1.5px dashed var(--border2); border-radius: var(--radius-sm); padding: 28px 20px; text-align: center; cursor: pointer; position: relative; transition: background 0.15s, border-color 0.15s; background: var(--bg); }
+.upload-zone:hover, .upload-zone.drag { background: var(--surface2); border-color: var(--text); }
+.upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-icon { font-size: 26px; margin-bottom: 8px; }
+.upload-text { font-size: 13px; color: var(--muted); }
+.upload-text strong { color: var(--text); }
+.preview-wrap { margin-top: 14px; }
+.preview-img { max-width: 100%; max-height: 200px; border-radius: var(--radius-sm); border: 1px solid var(--border); object-fit: contain; }
+.pdf-tag { background: var(--red-bg); color: var(--red); font-family: var(--mono); font-size: 12px; padding: 6px 12px; border-radius: var(--radius-sm); display: inline-block; margin-top: 8px; }
+
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.12s, transform 0.1s; }
+.btn:hover { background: var(--surface2); }
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
+.btn-primary { background: var(--text); color: #fff; border-color: var(--text); }
+.btn-primary:hover { background: #333; }
+.btn-sm { padding: 6px 13px; font-size: 12px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+
+.spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.65s linear infinite; display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.status-msg { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 8px; font-family: var(--mono); }
+.status-msg.err { color: var(--red); }
+.status-msg.ok { color: var(--green); }
+
+textarea { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 13px; font-size: 12px; font-family: var(--mono); resize: vertical; min-height: 90px; background: var(--bg); color: var(--text); outline: none; transition: border-color 0.15s; }
+textarea:focus { border-color: var(--text); }
+
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.metric { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px; }
+.metric-val { font-size: 28px; font-weight: 300; line-height: 1; margin-bottom: 4px; }
+.metric-lbl { font-size: 11px; color: var(--muted); }
+
+.table-wrap { overflow-x: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; background: var(--surface2); border-bottom: 1px solid var(--border); font-family: var(--mono); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr.needs-sop { background: #FFFBEB; }
+tr:hover { background: var(--surface2); }
+.pn { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.mat { font-size: 11px; color: var(--muted); }
+.empty-state { text-align: center; padding: 28px; color: var(--faint); font-size: 13px; }
+
+.dispatch-header { border-bottom: 2px solid var(--text); padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.dispatch-title { font-size: 18px; font-weight: 500; }
+.dispatch-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.sign-box { border-bottom: 1px solid var(--border2); width: 160px; height: 28px; display: inline-block; margin-left: 8px; }
+.dispatch-footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+
+.divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+.section-heading { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.section-heading .count { background: var(--text); color: #fff; font-size: 11px; font-family: var(--mono); padding: 1px 7px; border-radius: 100px; font-weight: 400; }
+
+.step-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: var(--text); color: #fff; border-radius: 50%; font-size: 11px; font-weight: 500; margin-right: 8px; font-family: var(--mono); flex-shrink: 0; }
+.step-header { display: flex; align-items: center; margin-bottom: 14px; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: #fff; padding: 10px 22px; border-radius: 100px; font-size: 13px; font-weight: 500; transition: transform 0.25s ease; z-index: 999; white-space: nowrap; pointer-events: none; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+.api-input { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 13px; font-size: 13px; font-family: var(--mono); background: var(--bg); color: var(--text); outline: none; }
+.api-input:focus { border-color: var(--text); }
+
+@media (max-width: 600px) {
+  .container { padding: 16px 14px 50px; }
+  .sync-bar { flex-direction: column; align-items: flex-start; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .header-date { display: none; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .header { display: none; }
+  .container { padding: 0; max-width: 100%; }
+  .card { border: 1px solid #ccc; break-inside: avoid; box-shadow: none; }
+  .print-show { display: flex !important; }
+}
+.print-show { display: none; }
+</style>
+</head>
+<body>
+
+<div class="header no-print">
+  <div class="header-logo"><span class="dot"></span>SOP DISPATCH · MRP AUTO</div>
+  <div class="header-date" id="headerDate"></div>
+</div>
+
+<div class="container">
+
+  <!-- API KEY -->
+  <div class="card no-print" id="apiCard">
+    <div class="step-header">
+      <span class="step-num">0</span>
+      <div>
+        <div class="card-label">One-time setup</div>
+        <div class="card-title" style="margin-bottom:0;">Anthropic API key</div>
+      </div>
+    </div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+      Required for AI to read your printed production list photos. Saved only in this browser — never shared anywhere except Anthropic's API.<br>
+      Get a free key at <a href="https://console.anthropic.com" target="_blank" style="color:var(--blue);">console.anthropic.com</a>
+    </div>
+    <input class="api-input" type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveApiKey()">Save key</button>
+      <span class="status-msg" id="apiStatus" style="margin-top:0;"></span>
+    </div>
+  </div>
+
+  <!-- SYNC BAR -->
+  <div class="sync-bar no-print">
+    <div class="sync-info">Parts data synced live from your Google Sheets</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="badge badge-amber" id="syncBadge">⟳ Not loaded</span>
+      <button class="btn btn-sm" onclick="loadSheets()">Refresh data</button>
+    </div>
+  </div>
+
+  <!-- STEP 1 UPLOAD -->
+  <div class="card no-print">
+    <div class="step-header">
+      <span class="step-num">1</span>
+      <div>
+        <div class="card-label">Daily production list</div>
+        <div class="card-title" style="margin-bottom:0;">Upload today's printed sheet photo</div>
+      </div>
+    </div>
+    <div class="upload-zone" id="uploadZone" ondragover="dOver(event)" ondragleave="dLeave()" ondrop="dDrop(event)">
+      <input type="file" id="fileInput" accept="image/*,.pdf" onchange="handleFile(event)" />
+      <div class="upload-icon">📋</div>
+      <div class="upload-text"><strong>Tap to take photo or upload</strong></div>
+      <div class="upload-text">Works with photos, screenshots or PDF</div>
+      <div class="preview-wrap" id="previewWrap" style="display:none;"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="extractBtn" onclick="extractParts()" disabled>
+        <span class="spinner" id="extractSpinner"></span>
+        Read with AI
+      </button>
+    </div>
+    <div class="status-msg" id="extractStatus"></div>
+  </div>
+
+  <!-- STEP 2 REVIEW -->
+  <div class="card no-print" id="reviewCard" style="display:none;">
+    <div class="step-header">
+      <span class="step-num">2</span>
+      <div>
+        <div class="card-label">Review extracted parts</div>
+        <div class="card-title" style="margin-bottom:0;">Confirm or edit before cross-check</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">One part number per line. Edit anything the AI got wrong.</div>
+    <textarea id="extractedTA"></textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runCrosscheck()">Run cross-check →</button>
+    </div>
+    <div class="status-msg" id="crossStatus"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="resultsSection" style="display:none;">
+    <hr class="divider" />
+
+    <div class="metrics" id="metricsRow"></div>
+
+    <!-- Full match table -->
+    <div class="card no-print">
+      <div class="section-heading">
+        Matched parts today
+        <span class="count" id="matchCount">0</span>
+      </div>
+      <div class="table-wrap">
+        <table id="fullTable"></table>
+      </div>
+    </div>
+
+    <!-- DISPATCH CARD -->
+    <div class="card" id="dispatchCard">
+      <div class="dispatch-header">
+        <div>
+          <div class="dispatch-title">Inspection sample request</div>
+          <div class="dispatch-meta" id="dispatchMeta"></div>
+        </div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="window.print()">🖨 Print</button>
+          <button class="btn btn-sm" onclick="copyDispatch()">Copy list</button>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;" class="no-print">
+        Send this to all inspection desks — they must keep aside <strong>1 sample</strong> from each part's incoming batch.
+      </div>
+      <div class="table-wrap">
+        <table id="dispatchTable"></table>
+      </div>
+      <div class="dispatch-footer print-show">
+        <span>Prepared by:<span class="sign-box"></span></span>
+        <span>Checked by:<span class="sign-box"></span></span>
+        <span>Date: <span id="printDate"></span></span>
+      </div>
+    </div>
+
+    <!-- Not in lists -->
+    <div class="card no-print" id="notInCard" style="display:none;">
+      <div class="section-heading" style="color:var(--muted);">
+        Not in runner or extra list
+        <span class="count" id="notInCount" style="background:var(--muted);">0</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">These appeared in today's production list but aren't in our runner or extra parts list.</div>
+      <div class="table-wrap"><table id="notInTable"></table></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RUNNER_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRmEC3eQtpQEv5kydGZhhlDs9tQca6nvoGYRe9tEZyjW7J3yigfWIHMN5yoRZhZjoaT0tTnIre0faQw/pub?gid=1204003115&single=true&output=csv';
+const EXTRA_CSV  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRmEC3eQtpQEv5kydGZhhlDs9tQca6nvoGYRe9tEZyjW7J3yigfWIHMN5yoRZhZjoaT0tTnIre0faQw/pub?gid=84377336&single=true&output=csv';
+
+let runnerMap = {}, extraMap = {};
+let fileBase64 = null, fileMime = null;
+let apiKey = '';
+
+document.addEventListener('DOMContentLoaded', () => {
+  const d = new Date();
+  document.getElementById('headerDate').textContent = d.toLocaleDateString('en-IN', {weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  document.getElementById('printDate').textContent = d.toLocaleDateString('en-IN');
+
+  apiKey = localStorage.getItem('mrp_api_key') || '';
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = apiKey;
+    document.getElementById('apiCard').style.display = 'none';
+  }
+  loadSheets();
+});
+
+function saveApiKey() {
+  const v = document.getElementById('apiKeyInput').value.trim();
+  if (!v.startsWith('sk-ant-')) {
+    setStatus('apiStatus', 'Key should start with sk-ant-', 'err'); return;
+  }
+  apiKey = v;
+  localStorage.setItem('mrp_api_key', v);
+  setStatus('apiStatus', 'Saved ✓', 'ok');
+  setTimeout(() => { document.getElementById('apiCard').style.display = 'none'; }, 700);
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  const header = lines[0].split(',').map(h => h.trim().replace(/"/g,'').toLowerCase());
+  return lines.slice(1).map(line => {
+    const cols = [];
+    let cur = '', inQ = false;
+    for (let c of line) {
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cols.push(cur.trim()); cur = ''; }
+      else cur += c;
+    }
+    cols.push(cur.trim());
+    const obj = {};
+    header.forEach((h, i) => obj[h] = (cols[i] || '').replace(/"/g,'').trim());
+    return obj;
+  });
+}
+
+function buildMap(rows) {
+  const map = {};
+  for (const r of rows) {
+    const pn = (r['part no'] || r['part_no'] || r['partno'] || r['part number'] || '').toUpperCase().trim();
+    if (!pn) continue;
+    const s = (r['status'] || '').toUpperCase();
+    map[pn] = { status: s.includes('COMPLET') ? 'COMPLETED' : 'PENDING', material: r['material'] || '', sno: r['s.no'] || '' };
+  }
+  return map;
+}
+
+async function loadSheets() {
+  const badge = document.getElementById('syncBadge');
+  badge.textContent = '⟳ Loading...'; badge.className = 'badge badge-amber';
+  try {
+    const [t1, t2] = await Promise.all([
+      fetch(RUNNER_CSV + '&nocache=' + Date.now()).then(r => r.text()),
+      fetch(EXTRA_CSV  + '&nocache=' + Date.now()).then(r => r.text())
+    ]);
+    runnerMap = buildMap(parseCSV(t1));
+    extraMap  = buildMap(parseCSV(t2));
+    const total = Object.keys(runnerMap).length + Object.keys(extraMap).length;
+    const done  = [...Object.values(runnerMap), ...Object.values(extraMap)].filter(v => v.status === 'COMPLETED').length;
+    badge.textContent = `✓ ${total} parts (${done} done)`;
+    badge.className = 'badge badge-green';
+    showToast(`${Object.keys(runnerMap).length} runner + ${Object.keys(extraMap).length} extra parts loaded`);
+  } catch(e) {
+    badge.textContent = '✗ Failed to load'; badge.className = 'badge badge-red';
+    showToast('Could not load sheets — check internet connection');
+  }
+}
+
+function handleFile(e) { if (e.target.files[0]) processFile(e.target.files[0]); }
+function dOver(e) { e.preventDefault(); document.getElementById('uploadZone').classList.add('drag'); }
+function dLeave() { document.getElementById('uploadZone').classList.remove('drag'); }
+function dDrop(e) { e.preventDefault(); dLeave(); if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]); }
+
+function processFile(file) {
+  fileMime = file.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = ev => {
+    fileBase64 = ev.target.result.split(',')[1];
+    const wrap = document.getElementById('previewWrap');
+    wrap.style.display = 'block';
+    wrap.innerHTML = file.type.startsWith('image/')
+      ? `<img class="preview-img" src="${ev.target.result}" />`
+      : `<div class="pdf-tag">📎 ${file.name}</div>`;
+    document.getElementById('extractBtn').disabled = false;
+    setStatus('extractStatus', `File ready: ${file.name}`, 'ok');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function extractParts() {
+  if (!apiKey) { showToast('Enter API key first'); document.getElementById('apiCard').style.display='block'; return; }
+  if (!fileBase64) return;
+  const btn = document.getElementById('extractBtn');
+  const sp  = document.getElementById('extractSpinner');
+  btn.disabled = true; sp.style.display = 'inline-block';
+  setStatus('extractStatus', 'AI is reading your sheet...');
+
+  try {
+    const isImg = fileMime.startsWith('image/');
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: isImg ? 'image' : 'document', source: { type: 'base64', media_type: isImg ? fileMime : 'application/pdf', data: fileBase64 } },
+            { type: 'text', text: `This is a daily production or dispatch list from MRP Auto Rub Pct Ltd, a rubber hose manufacturer.
+Extract ALL part numbers from this document.
+Part numbers look like: 824009499, 144632VA5B, F9V05658, FDB00858, DN10012119, X0X01058, F8P01054 etc — they are alphanumeric codes.
+Rules:
+- Return ONLY part numbers, one per line, nothing else
+- No numbering, headers, descriptions, quantities or dates
+- Deduplicate — each part number only once
+- Preserve exact original casing and formatting` }
+          ]
+        }]
+      })
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message);
+    const lines = data.content.map(b => b.text || '').join('\n').trim().split('\n').map(l => l.trim()).filter(Boolean);
+    document.getElementById('extractedTA').value = lines.join('\n');
+    document.getElementById('reviewCard').style.display = 'block';
+    document.getElementById('reviewCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setStatus('extractStatus', `✓ Extracted ${lines.length} part numbers — review below`, 'ok');
+  } catch(e) {
+    setStatus('extractStatus', `Error: ${e.message}`, 'err');
+  }
+  btn.disabled = false; sp.style.display = 'none';
+}
+
+function runCrosscheck() {
+  const raw = document.getElementById('extractedTA').value.trim();
+  if (!raw) return;
+  if (!Object.keys(runnerMap).length) { showToast('Click Refresh data first'); return; }
+
+  const today = [...new Set(raw.split('\n').map(l => l.trim().toUpperCase()).filter(Boolean))];
+  const allMap = { ...runnerMap, ...extraMap };
+
+  const matched   = today.filter(p => allMap[p]);
+  const needsSOP  = today.filter(p => allMap[p] && allMap[p].status === 'PENDING');
+  const done      = today.filter(p => allMap[p] && allMap[p].status === 'COMPLETED');
+  const notInAny  = today.filter(p => !allMap[p]);
+
+  // metrics
+  document.getElementById('metricsRow').innerHTML = `
+    <div class="metric"><div class="metric-val" style="color:var(--blue)">${today.length}</div><div class="metric-lbl">In today's list</div></div>
+    <div class="metric"><div class="metric-val">${matched.length}</div><div class="metric-lbl">Matched our lists</div></div>
+    <div class="metric"><div class="metric-val" style="color:var(--amber)">${needsSOP.length}</div><div class="metric-lbl">Need SOP today</div></div>
+    <div class="metric"><div class="metric-val" style="color:var(--green)">${done.length}</div><div class="metric-lbl">SOP done</div></div>
+  `;
+
+  // full table
+  document.getElementById('matchCount').textContent = matched.length;
+  buildTable('fullTable',
+    ['#','Part No','Material','List','SOP Status'],
+    matched.map((p, i) => {
+      const d = allMap[p]; const isR = !!runnerMap[p]; const pend = d.status === 'PENDING';
+      return { cells: [
+        `<span style="color:var(--faint);font-family:var(--mono);font-size:11px;">${i+1}</span>`,
+        `<span class="pn">${p}</span>`,
+        `<span class="mat">${d.material}</span>`,
+        `<span class="badge ${isR ? 'badge-blue' : 'badge-amber'}">${isR ? 'Runner' : 'Extra'}</span>`,
+        `<span class="badge ${pend ? 'badge-amber' : 'badge-green'}">${d.status}</span>`
+      ], cls: pend ? 'needs-sop' : '' };
+    })
+  );
+
+  // dispatch
+  const dateStr = new Date().toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'});
+  document.getElementById('dispatchMeta').textContent = `${dateStr}  ·  ${needsSOP.length} part${needsSOP.length !== 1 ? 's' : ''} requiring samples`;
+  buildTable('dispatchTable',
+    ['#','Part No','Material','List','Instruction'],
+    needsSOP.length ? needsSOP.map((p, i) => {
+      const d = allMap[p]; const isR = !!runnerMap[p];
+      return { cells: [
+        `<span style="color:var(--faint);font-family:var(--mono);font-size:11px;">${i+1}</span>`,
+        `<span class="pn">${p}</span>`,
+        `<span class="mat">${d.material}</span>`,
+        `<span class="badge ${isR ? 'badge-blue' : 'badge-amber'}">${isR ? 'Runner' : 'Extra'}</span>`,
+        `<span style="font-size:12px;color:var(--muted);">Keep aside 1 sample from incoming batch</span>`
+      ], cls: '' };
+    }) : []
+  , needsSOP.length === 0 ? 'All matched parts have SOPs completed — nothing to dispatch today 🎉' : '');
+
+  // not in any list
+  if (notInAny.length) {
+    document.getElementById('notInCard').style.display = 'block';
+    document.getElementById('notInCount').textContent = notInAny.length;
+    buildTable('notInTable', ['#','Part No'], notInAny.map((p,i) => ({ cells: [
+      `<span style="color:var(--faint);font-family:var(--mono);font-size:11px;">${i+1}</span>`,
+      `<span class="pn">${p}</span>`
+    ], cls: '' })));
+  }
+
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setStatus('crossStatus', `✓ Done — ${needsSOP.length} parts need samples today`, 'ok');
+}
+
+function buildTable(id, headers, rows, emptyMsg) {
+  const t = document.getElementById(id);
+  t.innerHTML = '';
+  const thead = document.createElement('thead');
+  thead.innerHTML = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  t.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="${headers.length}" class="empty-state">${emptyMsg || 'No data'}</td></tr>`;
+  } else {
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      if (r.cls) tr.className = r.cls;
+      tr.innerHTML = r.cells.map(c => `<td>${c}</td>`).join('');
+      tbody.appendChild(tr);
+    });
+  }
+  t.appendChild(tbody);
+}
+
+function copyDispatch() {
+  const rows = document.querySelectorAll('#dispatchTable tbody tr');
+  const dateStr = new Date().toLocaleDateString('en-IN');
+  let txt = `INSPECTION SAMPLE REQUEST — ${dateStr}\nMRP Auto Rub Pct Ltd\n\nPlease keep aside 1 sample from each part below (from today's incoming batch):\n\n`;
+  let count = 0;
+  rows.forEach(r => {
+    const cells = r.querySelectorAll('td');
+    if (cells.length >= 3) {
+      const pn = cells[1].textContent.trim();
+      const mat = cells[2].textContent.trim();
+      if (pn) { txt += `${++count}. ${pn}  [${mat}]\n`; }
+    }
+  });
+  txt += `\nTotal: ${count} parts\n\nPrepared by: _______________     Date: ${dateStr}`;
+  navigator.clipboard.writeText(txt)
+    .then(() => showToast('Copied! Paste into WhatsApp or email'))
+    .catch(() => showToast('Copy failed — select manually'));
+}
+
+function setStatus(id, msg, cls) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status-msg' + (cls ? ' ' + cls : '');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
